@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>한 자릿수 더하기</title>
+<meta name="claude:search" content="한 자릿수 더하기 연습 앱. 숫자 버튼으로 답을 입력하면 맞았는지 동그라미나 X로 알려준다. 모눈 공책 모양의 어린이용 산수 게임.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f8ff;--line:#d3e2f5;--ink:#1d3557;--key:#fff;--edge:#9fb8d9;--go:#1d5fd1;--red:#e5383b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14213a;--line:#22345a;--ink:#eef4ff;--key:#1f3052;--edge:#0a1224;--go:#3d7eea;--red:#ff6b6d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14213a;--line:#22345a;--ink:#eef4ff;--key:#1f3052;--edge:#0a1224;--go:#3d7eea;--red:#ff6b6d;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:Jua,system-ui,sans-serif;color:var(--ink);background:var(--bg) linear-gradient(var(--line) 1px,transparent 1px) 0 0/28px 28px;display:flex;justify-content:center}
+main{width:100%;max-width:420px;height:100%;min-height:520px;padding:16px;display:flex;flex-direction:column;gap:12px;text-align:center}
+header{display:flex;justify-content:space-between;font-size:20px}
+.board{flex:1;position:relative;display:flex;flex-direction:column;justify-content:center;gap:20px}
+#q{font-size:64px}
+#a{align-self:center;min-width:130px;height:80px;font-size:56px;line-height:80px;border-bottom:5px solid var(--ink)}
+#mark{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--red);pointer-events:none}
+#mark.on{display:flex}
+#mark svg{position:absolute;width:250px;height:250px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round}
+#word{font-size:44px;background:var(--bg);padding:2px 14px;border-radius:12px;position:relative}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+button{font:inherit;font-size:30px;color:var(--ink);background:var(--key);border:2px solid var(--edge);border-bottom-width:5px;border-radius:14px;min-height:60px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px);border-bottom-width:3px}
+.row{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#ok{background:var(--go);color:#fff}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d5fd1">
+</head>
+<body>
+<main>
+<header><span>더하기</span><span>맞힌 문제 <b id="score">0</b></span></header>
+<div class="board">
+  <div id="q"></div>
+  <div id="pics"></div>
+  <div id="a" aria-live="polite"></div>
+  <div id="mark" role="status"><svg viewBox="0 0 100 100"></svg><span id="word"></span></div>
+</div>
+<div class="pad" id="pad"></div>
+<div class="row"><button id="del" aria-label="지우기" title="지우기"><svg viewBox="0 0 48 36" width="48" height="36" aria-hidden="true" style="vertical-align:middle"><g stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 22L22 4l18 14-12 12H14z" fill="#ff8fa3"/><path d="M4 22l9-9 17 15-2 2H14z" fill="#5b8def"/><path d="M14 33h30" fill="none"/></g></svg></button><button id="ok">확인</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let x,y,input='',score=0,busy=false;
+const cat='<svg viewBox="0 0 100 90" width="52" height="47" aria-label="고양이" style="vertical-align:middle"><path d="M12 45L14 6l28 18h16L86 6l2 39" fill="#ffb65c"/><ellipse cx="50" cy="53" rx="42" ry="35" fill="#ffb65c"/><path d="M18 17l2 16 12-7zM82 17l-2 16-12-7z" fill="#ff9bb0"/><ellipse cx="50" cy="67" rx="20" ry="15" fill="#fff7ea"/><g fill="#3a2a20"><circle cx="33" cy="51" r="7"/><circle cx="67" cy="51" r="7"/></g><g fill="#fff"><circle cx="36" cy="48" r="2.8"/><circle cx="70" cy="48" r="2.8"/></g><g fill="#ff9bb0"><ellipse cx="21" cy="64" rx="7" ry="4"/><ellipse cx="79" cy="64" rx="7" ry="4"/><path d="M45 60h10l-5 6z"/></g><path d="M40 69q5 6 10-2q5 8 10 2" fill="none" stroke="#3a2a20" stroke-width="2.5" stroke-linecap="round"/></svg>';
+let kind,bag=[];
+const die=n=>{
+  const p={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8]}[n];
+  return '<svg viewBox="0 0 60 60" width="88" height="88" role="img" aria-label="주사위 '+n+'"><rect x="2" y="2" width="56" height="56" rx="12" fill="#fff" stroke="#1d3557" stroke-width="3"/>'+p.map(i=>'<circle cx="'+(15+i%3*15)+'" cy="'+(15+Math.floor(i/3)*15)+'" r="5.5" fill="#1d3557"/>').join('')+'</svg>';
+};
+function next(){
+  const prev=x+' '+y;
+  if(!bag.length){
+    bag=['num','cat','dice'].sort(()=>Math.random()-.5);
+    if(bag[0]===kind)bag.reverse();
+  }
+  kind=bag.shift();
+  const max=kind==='cat'?10:5,top=max-1;
+  do{x=1+Math.floor(Math.random()*top);y=1+Math.floor(Math.random()*top)}while(x+y>max||x+' '+y===prev);
+  const q=$('q'),pics=$('pics');
+  q.style.fontSize=kind==='num'?'64px':'28px';
+  q.textContent=kind==='num'?`${x} + ${y} = ?`:kind==='cat'?'고양이는 모두 몇 마리?':'점은 모두 몇 개?';
+  pics.style.cssText='';
+  if(kind==='cat'){
+    pics.style.cssText='display:grid;grid-template-columns:repeat(5,52px);gap:8px;justify-content:center';
+    pics.innerHTML=cat.repeat(x)+cat.replaceAll('#ffb65c','#b9c2d0').repeat(y);
+  }else pics.innerHTML=kind==='dice'?die(x)+' <b style="font-size:40px;vertical-align:middle">+</b> '+die(y):'';
+  clear();
+}
+function clear(){input='';$('a').textContent=''}
+function type(n){
+  if(busy||input.length>=2)return;
+  input+=n;$('a').textContent=input;
+}
+function check(){
+  if(busy||!input)return;
+  busy=true;
+  const right=Number(input)===x+y;
+  document.querySelector('#mark svg').innerHTML=right?'<circle cx="50" cy="50" r="45"/>':'<path d="M12 12L88 88M88 12L12 88"/>';
+  $('word').textContent=right?'정답!':'';
+  $('word').style.display=right?'':'none';
+  $('mark').setAttribute('aria-label',right?'정답':'틀렸어요');
+  $('mark').classList.add('on');
+  if(right)$('score').textContent=++score;
+  setTimeout(()=>{
+    $('mark').classList.remove('on');busy=false;
+    right?next():clear();
+  },1200);
+}
+for(const n of '1234567890'){
+  const b=document.createElement('button');
+  b.textContent=n;b.onclick=()=>type(n);$('pad').append(b);
+}
+$('del').onclick=()=>{if(!busy){input=input.slice(0,-1);$('a').textContent=input}};
+$('ok').onclick=check;
+addEventListener('keydown',e=>{
+  if(/^[0-9]$/.test(e.key))type(e.key);
+  else if(e.key==='Backspace')$('del').click();
+  else if(e.key==='Enter'){e.preventDefault();check()}
+});
+next();
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
